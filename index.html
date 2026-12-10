@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Shadow Match">
+<title>Shadow match</title>
+<meta name="claude:search" content="A simple, ad-free toddler matching game like a wooden peg puzzle. The child drags a colorful picture onto its matching shadow, and the game says the word out loud. Categories include animals, fruit, vehicles, letters, numbers and shapes. Big touch targets on a warm wood-toned board, made for iPad and iPhone.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: gentle, warm, wordless — a toddler can play without reading.
+   IDEA: a wooden peg puzzle board with recessed wells.
+   PICTURE: the board itself; shadows sunk into wood, pieces in a tray below.
+   COLOUR and TYPE: honey wood, cream pieces, bright primaries; Fredoka.
+   LAYOUT: board top half, tray bottom half; home is a grid of big wooden tiles. */
+:root{color-scheme:light dark;--bg:light-dark(#f7ead0,#24180f);--ink:light-dark(#4a2c14,#f7ead0);--card:light-dark(#fffaf0,#3a2a1c);--well:light-dark(#a4652c,#6e4219)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0;overflow:hidden;overscroll-behavior:none}
+body{background:var(--bg);color:var(--ink);font:500 17px/1.4 Fredoka,ui-rounded,system-ui,sans-serif;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible{outline:4px solid #2f7de1;outline-offset:3px}
+.wood{background:radial-gradient(120% 80% at 30% 0%,#ffffff33,transparent 60%),repeating-linear-gradient(92deg,#0000 0 18px,#7a46160f 18px 20px,#0000 20px 47px),linear-gradient(180deg,#e2ad6c,#c98a47)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div id="app" style="height:100dvh;display:grid;grid-template-rows:auto 1fr;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)">
+
+<style>
+header{display:flex;align-items:center;gap:12px;padding:12px 16px}
+header h2{flex:1;margin:0;font-size:24px;font-weight:700;text-align:center}
+.ib{width:52px;height:52px;border-radius:16px;border:0;background:var(--card);display:grid;place-items:center;box-shadow:0 3px 0 #0001}
+.ib svg{width:28px;height:28px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.ib[hidden]{visibility:hidden;display:grid}
+</style>
+<header>
+  <button class="ib" id="home" aria-label="Home" hidden><svg viewBox="0 0 24 24"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/></svg></button>
+  <h2 id="ttl"></h2>
+  <button class="ib" id="mute" aria-label="Sound on or off"></button>
+</header>
+
+<style>
+main{display:none;padding:0 16px 16px}
+main.on{display:grid}
+#menu{align-content:center;justify-items:center;gap:22px;overflow:auto}
+#menu h1{margin:0;font-size:clamp(34px,6vw,52px);line-height:1.05;font-weight:700;text-align:center;text-wrap:balance}
+#menu p{margin:-10px 0 0;opacity:.75;text-align:center}
+.tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(12px,3vw,26px);width:min(100%,760px)}
+@media(max-width:520px){.tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.tile{aspect-ratio:1;border:0;border-radius:30px;display:grid;grid-template-rows:1fr auto;justify-items:center;padding:10% 6% 8%;color:#4a2c14;box-shadow:inset 0 2px 0 #fff6,inset 0 -6px 0 #0002,0 8px 18px #0002;transition:transform .15s}
+.tile:active{transform:scale(.95)}
+.tile .art{--s:clamp(70px,14vw,150px)}
+.tile b{font-size:clamp(17px,2.6vw,22px)}
+</style>
+<main id="menu" class="on">
+  <h1>Shadow match</h1>
+  <p>Pick a puzzle. Drag each picture onto its shadow.</p>
+  <div class="tiles" id="tiles"></div>
+</main>
+
+<style>
+#game{grid-template-rows:minmax(0,1fr) minmax(0,1fr);gap:16px;--s:clamp(84px,min(20vw,25dvh),190px)}
+.board{border-radius:34px;display:flex;flex-wrap:wrap;justify-content:center;align-content:center;gap:clamp(12px,3vw,34px);padding:16px;box-shadow:inset 0 3px 0 #fff5,inset 0 -8px 0 #0002,0 10px 24px #0002}
+.slot{width:var(--s);height:var(--s);border-radius:30%;background:var(--well);box-shadow:inset 0 8px 14px #0006,0 2px 0 #fff5;display:grid;place-items:center}
+.slot.full{background:var(--card);box-shadow:0 0 0 6px #fff8,0 6px 14px #0003}
+.sh{filter:brightness(0) opacity(.38)}
+.tray{display:flex;flex-wrap:wrap;justify-content:center;align-content:center;gap:clamp(16px,4vw,40px)}
+.pc{width:var(--s);height:var(--s);display:grid;place-items:center;border-radius:30%;background:var(--card);box-shadow:0 7px 0 #0000001a,0 12px 22px #00000022;touch-action:none;cursor:grab;position:relative;will-change:transform}
+.pc.drag{z-index:20;cursor:grabbing;box-shadow:0 16px 30px #0004}
+.pc.done{visibility:hidden}
+.art{width:var(--s);height:var(--s);display:grid;place-items:center;pointer-events:none}
+.art svg{width:72%;height:72%;filter:drop-shadow(0 3px 0 #0002)}
+.e{font-size:calc(var(--s)*.6);line-height:1}
+.t{font-size:calc(var(--s)*.72);line-height:1;font-weight:700;text-shadow:0 4px 0 #0002}
+.fit{animation:pop .45s cubic-bezier(.3,1.6,.5,1)}
+@keyframes pop{0%{transform:scale(.6)}100%{transform:scale(1)}}
+.go{width:calc(var(--s)*1.3);height:calc(var(--s)*1.3);border-radius:50%;border:0;background:#3aa655;display:grid;place-items:center;box-shadow:0 8px 0 #1f7a37,0 14px 26px #0003;animation:pulse 1.2s ease-in-out infinite}
+.go svg{width:50%;height:50%;fill:#fff;margin-left:8%}
+@keyframes pulse{50%{transform:scale(1.08)}}
+.cf{position:fixed;top:-24px;width:14px;height:20px;border-radius:4px;z-index:50;pointer-events:none;animation:fall var(--t) cubic-bezier(.3,.6,.6,1) forwards}
+@keyframes fall{to{transform:translate(var(--dx),110vh) rotate(var(--r))}}
+</style>
+<main id="game">
+  <div class="board wood" id="board"></div>
+  <div class="tray" id="tray"></div>
+</main>
+
+</div>
+
+<script>
+{
+const C=['#e8453c','#f28c28','#f5b800','#3aa655','#2f7de1','#8e5bd6','#e85d9c'];
+const SH={circle:'<circle cx="50" cy="50" r="42"/>',square:'<rect x="12" y="12" width="76" height="76" rx="8"/>',triangle:'<path d="M50 8L94 88H6Z"/>',star:'<polygon points="50,5 61,37 95,37 68,58 78,92 50,72 22,92 32,58 5,37 39,37"/>',heart:'<path d="M50 90C20 68 5 50 5 32A21 21 0 0 1 50 22A21 21 0 0 1 95 32C95 50 80 68 50 90Z"/>',diamond:'<polygon points="50,4 90,50 50,96 10,50"/>',oval:'<ellipse cx="50" cy="50" rx="45" ry="30"/>',rectangle:'<rect x="5" y="24" width="90" height="52" rx="8"/>'};
+const emo=l=>l.map(([g,w])=>({k:w,g,w,type:'e'}));
+const SETS={
+  animals:{name:'Animals',items:emo([['🐕','dog'],['🐈','cat'],['🐄','cow'],['🐖','pig'],['🐘','elephant'],['🦒','giraffe'],['🐢','turtle'],['🐇','bunny'],['🐎','horse'],['🦆','duck'],['🐟','fish'],['🐓','chicken'],['🐌','snail'],['🦋','butterfly'],['🐒','monkey'],['🐊','crocodile']])},
+  fruit:{name:'Fruit',items:emo([['🍎','apple'],['🍌','banana'],['🍇','grapes'],['🍓','strawberry'],['🍊','orange'],['🍐','pear'],['🍒','cherries'],['🍉','watermelon'],['🍍','pineapple'],['🥕','carrot'],['🌽','corn'],['🥦','broccoli']])},
+  vehicles:{name:'Vehicles',items:emo([['🚗','car'],['🚌','bus'],['🚒','fire truck'],['🚜','tractor'],['✈️','airplane'],['⛵','boat'],['🚂','train'],['🚁','helicopter'],['🚲','bike'],['🚀','rocket'],['🚑','ambulance'],['🚓','police car']])},
+  letters:{name:'Letters',items:'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('').map((l,i)=>({k:l,g:l,w:l,type:'t',c:C[i%7]}))},
+  numbers:{name:'Numbers',items:'one two three four five six seven eight nine ten'.split(' ').map((w,i)=>({k:w,g:String(i+1),w,type:'t',c:C[i%7]}))},
+  shapes:{name:'Shapes',items:Object.keys(SH).map((s,i)=>({k:s,g:s,w:s,type:'s',c:C[i%7]}))}
+};
+const $=id=>document.getElementById(id);
+const art=it=>`<div class="art">${it.type==='e'?`<span class="e">${it.g}</span>`:it.type==='t'?`<span class="t" style="color:${it.c}">${it.g}</span>`:`<svg viewBox="0 0 100 100" fill="${it.c}">${SH[it.g]}</svg>`}</div>`;
+const shuf=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
+
+let muted=false;try{muted=localStorage.getItem('sm-mute')==='1'}catch(e){}
+const drawMute=()=>{$('mute').innerHTML=muted?'<svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M17 9l5 6M22 9l-5 6"/></svg>':'<svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M17 8a5 5 0 0 1 0 8M19.5 5.5a9 9 0 0 1 0 13"/></svg>'};
+drawMute();
+$('mute').onclick=()=>{muted=!muted;try{localStorage.setItem('sm-mute',muted?'1':'0')}catch(e){}drawMute();if(!muted){unlock();say('sound on')}};
+
+let ac=null;
+function unlock(){try{if(!ac)ac=new(window.AudioContext||window.webkitAudioContext)();if(ac.state==='suspended')ac.resume()}catch(e){}}
+function tone(fs,step,dur,vol){if(muted||!ac)return;const t0=ac.currentTime;fs.forEach((f,i)=>{const o=ac.createOscillator(),g=ac.createGain();o.type='sine';o.frequency.value=f;const t=t0+i*step;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol,t+.02);g.gain.exponentialRampToValueAtTime(.001,t+dur);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+dur+.05)})}
+const chime=()=>tone([660,880,1320],.08,.5,.18);
+const boop=()=>tone([300,240],.09,.25,.12);
+const fanfare=()=>tone([523,659,784,1047,784,1047],.11,.6,.15);
+function say(w){if(muted)return;try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(w);u.rate=.85;u.pitch=1.15;speechSynthesis.speak(u)}catch(e){}}
+
+$('tiles').innerHTML=Object.entries(SETS).map(([k,s])=>`<button class="tile wood" data-set="${k}">${art(s.items[0])}<b>${s.name}</b></button>`).join('');
+$('tiles').addEventListener('click',e=>{const b=e.target.closest('.tile');if(!b)return;unlock();say(SETS[b.dataset.set].name);start(b.dataset.set)});
+$('home').onclick=()=>{clearTimeout(auto);show('menu')};
+
+function show(id){for(const m of document.querySelectorAll('main'))m.classList.toggle('on',m.id===id);$('home').hidden=id==='menu';$('ttl').textContent=id==='menu'?'':SETS[cur].name}
+
+let cur='animals',pool=[],round={},auto=0;
+function start(k){cur=k;pool=shuf(SETS[k].items);show('game');next()}
+function next(){
+  clearTimeout(auto);
+  const n=innerWidth>=700?4:3;
+  if(pool.length<n)pool=pool.concat(shuf(SETS[cur].items.filter(i=>!pool.includes(i))));
+  const items=pool.splice(0,n);round={};items.forEach(i=>round[i.k]=i);
+  $('board').innerHTML=shuf(items).map(it=>`<div class="slot" data-k="${it.k}"><div class="sh">${art(it)}</div></div>`).join('');
+  let order=shuf(items);if(items.length>1)while(order.every((it,i)=>$('board').children[i].dataset.k===it.k))order=shuf(items);
+  $('tray').innerHTML=order.map(it=>`<div class="pc" data-k="${it.k}">${art(it)}</div>`).join('');
+}
+
+let d=null;
+const tray=$('tray');
+tray.addEventListener('pointerdown',e=>{
+  const go=e.target.closest('.go');if(go){unlock();next();return}
+  const p=e.target.closest('.pc');if(!p||d||p.classList.contains('done'))return;
+  unlock();e.preventDefault();
+  try{p.setPointerCapture(e.pointerId)}catch(_){}
+  d={p,x:e.clientX,y:e.clientY,id:e.pointerId,dx:0,dy:0};
+  p.style.transition='none';p.classList.add('drag');p.style.transform='scale(1.12)';
+});
+tray.addEventListener('pointermove',e=>{
+  if(!d||e.pointerId!==d.id)return;
+  d.dx=e.clientX-d.x;d.dy=e.clientY-d.y;
+  d.p.style.transform=`translate(${d.dx}px,${d.dy}px) scale(1.12)`;
+});
+function drop(e){
+  if(!d||e.pointerId!==d.id)return;
+  const {p}=d,cur=d;d=null;
+  const r=p.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2;
+  const near=s=>{const q=s.getBoundingClientRect();return Math.hypot(q.left+q.width/2-cx,q.top+q.height/2-cy)<q.width*.8};
+  const open=[...$('board').querySelectorAll('.slot:not(.full)')];
+  const hit=open.find(s=>s.dataset.k===p.dataset.k&&near(s));
+  if(hit){
+    const it=round[p.dataset.k],q=hit.getBoundingClientRect();
+    chime();say(it.w);
+    p.style.transition='transform .22s ease-out';
+    p.style.transform=`translate(${cur.dx+q.left+q.width/2-cx}px,${cur.dy+q.top+q.height/2-cy}px) scale(1)`;
+    setTimeout(()=>{hit.classList.add('full');hit.innerHTML=`<div class="fit">${art(it)}</div>`;p.classList.add('done');p.classList.remove('drag');p.style.transform='';if(!$('board').querySelector('.slot:not(.full)'))win()},220);
+  }else{
+    if(open.some(near))boop();
+    p.style.transition='transform .4s cubic-bezier(.3,1.5,.5,1)';p.style.transform='';
+    setTimeout(()=>p.classList.remove('drag'),400);
+  }
+}
+tray.addEventListener('pointerup',drop);tray.addEventListener('pointercancel',drop);
+$('board').addEventListener('click',e=>{const s=e.target.closest('.slot.full');if(s)say(round[s.dataset.k].w)});
+
+function win(){
+  setTimeout(()=>{
+    fanfare();setTimeout(()=>say(shuf(['Yay!','Great job!','You did it!','Hooray!'])[0]),500);
+    confetti();
+    tray.innerHTML='<button class="go" aria-label="Next puzzle"><svg viewBox="0 0 24 24"><path d="M6 4l14 8-14 8z"/></svg></button>';
+    auto=setTimeout(next,6000);
+  },350);
+}
+function confetti(){
+  if(matchMedia('(prefers-reduced-motion:reduce)').matches)return;
+  for(let i=0;i<50;i++){const c=document.createElement('div');c.className='cf';c.style.left=Math.random()*100+'vw';c.style.background=C[i%7];c.style.setProperty('--t',(1.6+Math.random()*1.6)+'s');c.style.setProperty('--dx',(Math.random()*120-60)+'px');c.style.setProperty('--r',(Math.random()*720-360)+'deg');c.style.animationDelay=Math.random()*.4+'s';document.body.appendChild(c);setTimeout(()=>c.remove(),4000)}
+}
+document.addEventListener('gesturestart',e=>e.preventDefault());
+document.addEventListener('dblclick',e=>e.preventDefault());
+}
+</script>
+</body>
+</html>
