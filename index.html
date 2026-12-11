@@ -248,6 +248,25 @@ main.on{display:grid}
   <div class="tray" id="ptray"></div>
 </main>
 
+<style>
+#vpanel{position:fixed;inset:0;z-index:100;background:#0007;display:grid;place-items:center;padding:16px;touch-action:pan-y}
+#vpanel[hidden]{display:none}
+.vbox{background:var(--card);color:var(--ink);border-radius:24px;width:min(100%,520px);max-height:86dvh;display:grid;grid-template-rows:auto auto minmax(0,1fr) auto;gap:10px;padding:20px;box-shadow:0 20px 50px #0005}
+.vbox h3{margin:0;font-size:22px}.vbox p{margin:0;opacity:.75;font-size:15px}
+#vlist{overflow:auto;display:grid;gap:8px;touch-action:pan-y;overscroll-behavior:contain}
+.vrow{display:flex;justify-content:space-between;align-items:center;gap:10px;text-align:left;border:2px solid #0001;background:var(--bg);border-radius:14px;padding:12px 14px;min-height:48px}
+.vrow span{font-size:13px;opacity:.6;white-space:nowrap}
+.vrow.on{border-color:#3aa655;background:light-dark(#e6f7ea,#1e3a26)}
+.vbtns{display:flex;gap:10px;justify-content:flex-end}
+.vbtns button{border:0;border-radius:14px;padding:12px 18px;min-height:48px;background:var(--bg)}
+.vbtns #vclose{background:#3aa655;color:#fff}
+</style>
+<div id="vpanel" hidden><div class="vbox">
+  <h3>Grown-up voice settings</h3>
+  <p>Tap a voice to hear it. The last one you tap is saved on this device.</p>
+  <div id="vlist"></div>
+  <div class="vbtns"><button id="vreset">Reset</button><button id="vclose">Done</button></div>
+</div></div>
 </div>
 
 <script>
@@ -313,7 +332,22 @@ const trainSVG=(car,L)=>`<svg viewBox="0 0 320 130"><g transform="translate(320 
 let muted=false;try{muted=localStorage.getItem('sm-mute')==='1'}catch(e){}
 const drawMute=()=>{$('mute').innerHTML=muted?'<svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M17 9l5 6M22 9l-5 6"/></svg>':'<svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M17 8a5 5 0 0 1 0 8M19.5 5.5a9 9 0 0 1 0 13"/></svg>'};
 drawMute();
-$('mute').onclick=()=>{muted=!muted;try{localStorage.setItem('sm-mute',muted?'1':'0')}catch(e){}drawMute();if(!muted){unlock();say('sound on')}};
+let lp=0,lpFired=false;
+$('mute').addEventListener('pointerdown',()=>{lpFired=false;clearTimeout(lp);lp=setTimeout(()=>{lpFired=true;openVoices()},1500)});
+['pointerup','pointercancel','pointerleave'].forEach(ev=>$('mute').addEventListener(ev,()=>clearTimeout(lp)));
+function openVoices(){
+  unlock();let vs=[];try{vs=speechSynthesis.getVoices()}catch(e){}
+  const en=vs.filter(v=>/^en/i.test(v.lang)),list=en.length?en:vs;
+  const cur=voice&&voice.voiceURI;
+  $('vlist').innerHTML=list.length?list.map((v,i)=>`<button class="vrow${v.voiceURI===cur?' on':''}" data-i="${i}"><b></b><span></span></button>`).join(''):'<p>No voices found. Close this and try again in a few seconds.</p>';
+  [...$('vlist').querySelectorAll('.vrow')].forEach(b=>{const v=list[+b.dataset.i];b.querySelector('b').textContent=v.name;b.querySelector('span').textContent=v.lang+(v.localService?'':' · online')});
+  $('vlist').onclick=e=>{const b=e.target.closest('.vrow');if(!b)return;voice=list[+b.dataset.i];try{localStorage.setItem('sm-voice',voice.voiceURI)}catch(_){}
+    for(const r of $('vlist').querySelectorAll('.vrow'))r.classList.toggle('on',r===b);const m=muted;muted=false;say("Hi! I'm Hugo. Let's play! Three apples!");muted=m};
+  $('vpanel').hidden=false;
+}
+$('vclose').onclick=()=>{$('vpanel').hidden=true};
+$('vreset').onclick=()=>{try{localStorage.removeItem('sm-voice')}catch(e){}pickVoice();openVoices()};
+$('mute').onclick=()=>{if(lpFired){lpFired=false;return}muted=!muted;try{localStorage.setItem('sm-mute',muted?'1':'0')}catch(e){}drawMute();if(!muted){unlock();say('sound on')}};
 let ac=null;
 function unlock(){try{if(!ac)ac=new(window.AudioContext||window.webkitAudioContext)();if(ac.state==='suspended')ac.resume()}catch(e){}}
 function tone(fs,step,dur,vol,type){if(muted||!ac)return;const t0=ac.currentTime;fs.forEach((f,i)=>{const o=ac.createOscillator(),g=ac.createGain();o.type=type||'sine';o.frequency.value=f;const t=t0+i*step;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol,t+.02);g.gain.exponentialRampToValueAtTime(.001,t+dur);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+dur+.05)})}
@@ -323,7 +357,7 @@ const munch=()=>tone([190,150,190,150],.11,.1,.2,'triangle');
 const fanfare=()=>tone([523,659,784,1047,784,1047],.11,.6,.15);
 function popSnd(){if(muted||!ac)return;const t=ac.currentTime,o=ac.createOscillator(),g=ac.createGain();o.type='triangle';o.frequency.setValueAtTime(900,t);o.frequency.exponentialRampToValueAtTime(140,t+.12);g.gain.setValueAtTime(.28,t);g.gain.exponentialRampToValueAtTime(.001,t+.16);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+.2)}
 let voice=null;
-function pickVoice(){try{const vs=speechSynthesis.getVoices().filter(v=>/^en/i.test(v.lang));let best=null,bs=-1;for(const v of vs){let s=0;if(/premium/i.test(v.name))s+=4;if(/enhanced/i.test(v.name))s+=3;if(/samantha|ava|zoe|allison|susan|karen/i.test(v.name))s+=1;if(/en[-_]US/i.test(v.lang))s+=.5;if(s>bs){bs=s;best=v}}voice=best}catch(e){}}
+function pickVoice(){try{const all=speechSynthesis.getVoices();let saved='';try{saved=localStorage.getItem('sm-voice')||''}catch(e){}const sv=saved&&all.find(v=>v.voiceURI===saved||v.name===saved);if(sv){voice=sv;return}const vs=all.filter(v=>/^en/i.test(v.lang));let best=null,bs=-1;for(const v of vs){let s=0;if(/premium/i.test(v.name))s+=4;if(/enhanced/i.test(v.name))s+=3;if(/samantha|ava|zoe|allison|susan|karen/i.test(v.name))s+=1;if(/en[-_]US/i.test(v.lang))s+=.5;if(s>bs){bs=s;best=v}}voice=best}catch(e){}}
 try{pickVoice();speechSynthesis.addEventListener('voiceschanged',pickVoice)}catch(e){}
 function say(w){if(muted)return;try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(w);if(voice)u.voice=voice;u.rate=.85;u.pitch=1.15;speechSynthesis.speak(u)}catch(e){}}
 
