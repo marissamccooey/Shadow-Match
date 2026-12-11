@@ -7,7 +7,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Shadow Match">
 <title>Shadow match</title>
-<meta name="claude:search" content="A simple, ad-free toddler game collection. Shadow puzzles where a child drags a picture onto its matching shadow, a feeding game where a friendly animated purple hippo asks for foods, chews, sends up hearts and burps, a balloon-pop game that says each color out loud, chunky multi-piece animal puzzles, a toy-bin sorting game with color and toy-type levels, and a memory card-flip game. Warm wood-toned boards with big touch targets, made for iPad and iPhone.">
+<meta name="claude:search" content="A simple, ad-free toddler game collection. Shadow puzzles where a child drags a picture onto its matching shadow, a feeding game where a friendly animated purple hippo asks for foods, chews, sends up hearts and burps, a balloon-pop game that says each color out loud, chunky multi-piece animal puzzles, a toy-bin sorting game with color and toy-type levels, a memory card-flip game, a number train where the child counts objects into a train car, and a letter train where a balloon brings a letter and the child matches shadows of things that start with it. Warm wood-toned boards with big touch targets, made for iPad and iPhone.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;700&display=swap" rel="stylesheet">
 <style>
@@ -203,6 +203,46 @@ main.on{display:grid}
 .cnt .art{--s:calc(var(--bs)*.48)}
 .cnt .got{opacity:.22}
 </style>
+<style>
+#train{padding:0 16px 16px;--s:clamp(78px,min(15vw,20dvh),160px)}
+.tscene{position:relative;overflow:hidden;border-radius:34px;background:radial-gradient(30% 12% at 18% 46%,#fffc,transparent 70%),radial-gradient(26% 10% at 70% 52%,#fffb,transparent 70%),radial-gradient(22% 9% at 45% 58%,#fff9,transparent 70%),linear-gradient(180deg,var(--sky1),var(--sky2));box-shadow:0 10px 24px #0002}
+.hill{position:absolute;left:-12%;right:-12%;bottom:-6%;height:32%;border-radius:50% 50% 0 0/38% 38% 0 0;background:linear-gradient(180deg,#a6e05a,#6fbf3a);border-top:9px solid #b4aec8}
+.tw{position:absolute;bottom:calc(26% - 2px);left:-90%;width:min(64vw,68dvh,560px);transform:translateX(-50%)}
+.tw.run{transition:left 2.3s cubic-bezier(.45,.05,.4,1)}
+.tw>svg{display:block;width:100%;overflow:visible}
+.tw.moving>svg{animation:bob .28s ease-in-out infinite alternate}
+@keyframes bob{to{transform:translateY(-3px)}}
+.tw .wh{transform-box:fill-box;transform-origin:center}
+.tw.moving .wh{animation:spin .7s linear infinite}
+@keyframes spin{to{transform:rotate(-360deg)}}
+.puff{position:absolute;left:82%;top:-4%;width:9%;aspect-ratio:1;border-radius:50%;background:#fff;opacity:0}
+.tw.moving .puff{animation:puff2 1s ease-out infinite}.tw.moving .puff:nth-of-type(2){animation-delay:.5s}
+@keyframes puff2{0%{transform:translateY(0) scale(.5);opacity:.9}100%{transform:translate(-40px,-70px) scale(1.6);opacity:0}}
+.tball{position:absolute;left:25%;bottom:76%;width:30%;transform:translateX(-50%);cursor:pointer;touch-action:none}
+.tball svg{width:100%;display:block;pointer-events:none}
+.tball b{position:absolute;left:0;right:0;top:16%;text-align:center;color:#fff;font-weight:700;font-size:min(9vw,9dvh,74px);line-height:1;pointer-events:none;text-shadow:0 3px 0 #0003}
+.tball.ready{animation:bobb 1.6s ease-in-out infinite alternate}
+@keyframes bobb{from{transform:translateX(-50%) translateY(0) rotate(-3deg)}to{transform:translateX(-50%) translateY(-12px) rotate(3deg)}}
+.carL{transform-box:fill-box;transform-origin:center}
+.carL.in{animation:pop .5s cubic-bezier(.3,1.6,.5,1)}
+.trow{position:absolute;top:6%;left:0;right:0;display:flex;justify-content:center;gap:clamp(14px,4vw,48px);transition:opacity .4s}
+.trow.hide{opacity:0}
+.tslot{width:var(--s);height:var(--s);display:grid;place-items:center;border-radius:30%;background:#ffffff38}
+.tslot.full{background:#fffc;box-shadow:0 6px 14px #0002}
+.tpiece{position:absolute;right:5%;bottom:5%}
+.tpiece .pc{animation:pop .45s cubic-bezier(.3,1.6,.5,1)}
+.trow.pile{--s:clamp(54px,min(11vw,12dvh),104px);flex-wrap:wrap;gap:10px;padding:0 6%;top:4%}
+.cargo{position:absolute;left:3%;width:45%;bottom:70%;display:flex;flex-wrap:wrap-reverse;justify-content:center;font-size:min(5.2vw,4.6dvh,38px);line-height:1.05;pointer-events:none}
+.cargo span{animation:pop .4s cubic-bezier(.3,1.6,.5,1)}
+.tbit{position:absolute;width:16px;height:16px;border-radius:50%;pointer-events:none;animation:burst .55s ease-out forwards}
+</style>
+<main id="train"><div class="tscene" id="tscene">
+  <div class="hill"></div>
+  <div class="trow hide" id="trow"></div>
+  <div class="tw" id="tw"><div class="puff"></div><div class="puff"></div><div class="cargo" id="cargo"></div></div>
+  <div class="tpiece" id="tpiece"></div>
+</div></main>
+
 <main id="builder" class="play">
   <div class="pboard wood"><div class="scene" id="scene"></div></div>
   <div class="tray" id="ptray"></div>
@@ -228,7 +268,8 @@ const FOODS=[['🍎','apple','red'],['🍌','banana','yellow'],['🍇','grapes',
 const COUNTABLE=['apple','banana','strawberry','orange','pear','peach','lemon','carrot','tomato','egg','cookie','cupcake','donut','pretzel'];
 const COLHEX={red:'#e8453c',yellow:'#f5c518',orange:'#f28c28',green:'#3aa655',purple:'#8e5bd6'};
 const NUM=['zero','one','two','three','four'];
-const plural=w=>w==='peach'?'peaches':w==='tomato'?'tomatoes':w+'s';
+const plural=w=>w==='peach'?'peaches':w==='tomato'?'tomatoes':w==='fish'?'fish':/[^aeiou]y$/.test(w)?w.slice(0,-1)+'ies':w+'s';
+const NUMW=['zero','one','two','three','four','five','six','seven','eight','nine','ten'];
 const cap=w=>w[0].toUpperCase()+w.slice(1);
 const FR={};FOODS.forEach(i=>FR[i.k]=i);
 let foodBag=[];
@@ -259,6 +300,15 @@ const hippo=id=>`<svg ${id?`id="${id}"`:''} class="hippo" viewBox="0 0 260 220" 
 const HEART='<svg viewBox="0 0 100 100" width="100%" height="100%"><path d="M50 90C20 68 5 50 5 32A21 21 0 0 1 50 22A21 21 0 0 1 95 32C95 50 80 68 50 90Z" fill="#ff6fa3"/></svg>';
 const balloon=c=>`<svg viewBox="0 0 100 140"><path d="M50 4C24 4 8 24 8 48c0 28 24 50 42 56 18-6 42-28 42-56C92 24 76 4 50 4Z" fill="${c}"/><ellipse cx="33" cy="32" rx="9" ry="15" fill="#fff" opacity=".4" transform="rotate(-20 33 32)"/><path d="M43 103h14l-7 9z" fill="${c}"/><path d="M50 112c-7 8 7 14 0 27" stroke="#6b5a4a" stroke-width="2" fill="none"/></svg>`;
 
+const wheel=(x,y,r)=>`<g class="wh"><circle cx="${x}" cy="${y}" r="${r}" fill="#f5c518" stroke="#3b3b4a" stroke-width="4"/><path d="M${x-r+4} ${y}H${x+r-4}M${x} ${y-r+4}V${y+r-4}" stroke="#3b3b4a" stroke-width="3"/><circle cx="${x}" cy="${y}" r="${r*.3}" fill="#e8453c"/></g>`;
+const trainSVG=(car,L)=>`<svg viewBox="0 0 320 130"><g transform="translate(320 0) scale(-1 1)"><rect x="28" y="12" width="34" height="10" rx="4" fill="#c0392b"/><path d="M34 20h22l-4 32h-14z" fill="#e8453c"/>
+<rect x="10" y="50" width="100" height="44" rx="18" fill="#2f7de1"/><circle cx="14" cy="72" r="17" fill="#1f5fb0"/><circle cx="8" cy="64" r="6" fill="#f5c518"/><rect x="64" y="38" width="18" height="16" rx="8" fill="#f5c518"/>
+<rect x="96" y="24" width="52" height="70" rx="8" fill="#e8453c"/><rect x="108" y="36" width="28" height="24" rx="6" fill="#cfeaff"/><rect x="90" y="14" width="64" height="12" rx="6" fill="#f5c518"/>
+<rect x="6" y="90" width="146" height="10" rx="5" fill="#3b3b4a"/><rect x="150" y="92" width="18" height="6" fill="#3b3b4a"/>
+<rect x="166" y="36" width="148" height="60" rx="10" fill="${car}"/><rect x="160" y="26" width="160" height="14" rx="7" fill="#f5c518"/><rect x="164" y="92" width="152" height="10" rx="5" fill="#3b3b4a"/>
+</g><text class="carL" x="80" y="86" font-size="50" font-weight="700" text-anchor="middle" fill="#fff" font-family="Fredoka,sans-serif">${L||''}</text>
+<g transform="translate(320 0) scale(-1 1)">${wheel(120,104,19)}${wheel(36,108,14)}${wheel(72,108,14)}${wheel(196,108,14)}${wheel(284,108,14)}</g></svg>`;
+
 /* sound + voice */
 let muted=false;try{muted=localStorage.getItem('sm-mute')==='1'}catch(e){}
 const drawMute=()=>{$('mute').innerHTML=muted?'<svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M17 9l5 6M22 9l-5 6"/></svg>':'<svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M17 8a5 5 0 0 1 0 8M19.5 5.5a9 9 0 0 1 0 13"/></svg>'};
@@ -281,7 +331,7 @@ function say(w){if(muted)return;try{speechSynthesis.cancel();const u=new SpeechS
 const STAR='<polygon points="50,5 61,37 95,37 68,58 78,92 50,72 22,92 32,58 5,37 39,37"/>';
 const binSVG=c=>`<svg viewBox="0 0 200 150"><path d="M16 22H184L170 146H30Z" fill="${c.c||'#c98a47'}"/><path d="M16 22H184L182 40H18Z" fill="#0002"/><rect x="4" y="6" width="192" height="24" rx="12" fill="${c.c||'#a8692f'}"/><rect x="4" y="6" width="192" height="24" rx="12" fill="#0000" stroke="#0002" stroke-width="3"/><circle cx="100" cy="88" r="36" fill="#fff" opacity=".95"/>${c.c?`<svg x="72" y="60" width="56" height="56" viewBox="0 0 100 100" fill="${c.c}">${STAR}</svg>`:`<text x="100" y="104" font-size="44" text-anchor="middle">${c.label}</text>`}</svg>`;
 const TILE_P=[...Object.entries(SETS).map(([k,s])=>({k,name:s.name,html:art(s.items[0])})),{k:'builder',name:'Animal puzzles',html:'<div class="art" id="bt-art"></div>'}];
-const TILE_G=[{k:'feed',name:'Feed Hugo',html:`<div class="art">${hippo()}</div>`},
+const TILE_G=[{k:'train',name:'Letter train',html:`<div class="art">${trainSVG('#3aa655','A')}</div>`},{k:'ntrain',name:'Number train',html:`<div class="art">${trainSVG('#2f7de1','3')}</div>`},{k:'feed',name:'Feed Hugo',html:`<div class="art">${hippo()}</div>`},
   {k:'balloons',name:'Balloon pop',html:`<div class="art">${balloon(C[4])}</div>`},
   {k:'sort',name:'Sort it',html:`<div class="art">${binSVG({c:C[0]})}</div>`},
   {k:'memory',name:'Memory',html:`<div class="art"><svg viewBox="0 0 100 100"><rect x="6" y="14" width="52" height="64" rx="12" fill="#2f6fd1" transform="rotate(-10 32 46)"/><rect x="42" y="20" width="52" height="64" rx="12" fill="#fffaf0" stroke="#2f6fd1" stroke-width="4" transform="rotate(8 68 52)"/><svg x="52" y="34" width="34" height="34" viewBox="0 0 100 100" fill="#f5b800">${STAR}</svg></svg></div>`}];
@@ -289,7 +339,7 @@ const tile=(t,cls)=>`<button class="tile ${cls}" data-k="${t.k}">${t.html}<b>${t
 $('tp').innerHTML=TILE_P.map(t=>tile(t,'wood')).join('');
 $('tg').innerHTML=TILE_G.map(t=>tile(t,'game')).join('');
 $('menu').addEventListener('click',e=>{const b=e.target.closest('.tile');if(!b)return;unlock();const k=b.dataset.k;
-  if(SETS[k]){say(SETS[k].name);start(k)}else({feed:startFeed,balloons:startBalloons,sort:startSort,memory:startMemo,builder:startBuilder})[k]()});
+  if(SETS[k]){say(SETS[k].name);start(k)}else({feed:startFeed,balloons:startBalloons,sort:startSort,memory:startMemo,builder:startBuilder,train:()=>startTrain('abc'),ntrain:()=>startTrain('num')})[k]()});
 $('home').onclick=()=>show('menu');
 let auto=0,bt=0;
 function show(id,title){clearTimeout(auto);clearInterval(bt);for(const m of document.querySelectorAll('main'))m.classList.toggle('on',m.id===id);$('home').hidden=id==='menu';$('ttl').textContent=title||''}
@@ -395,6 +445,73 @@ function feedWin(){
   const h=H();anim(h,'dance',1800);hearts(8);fanfare();confetti();setTimeout(()=>say('Yum yum! My tummy is full!'),500);
   setTimeout(()=>{if(!$('feed').classList.contains('on'))return;burp();anim(h,'hop',600);fx('nom','BURP!',50,40,0,-80,0,1.4);setTimeout(()=>say('Excuse me! Hee hee!'),600)},2600);
   $('ftray').classList.remove('small');$('ftray').innerHTML=goBtn('feed');auto=setTimeout(feedRound,8000);
+}
+
+/* letter train */
+const ABC={A:[['🍎','apple'],['🐜','ant'],['✈️','airplane']],B:[['⚽','ball'],['🍌','banana'],['🚌','bus'],['🐻','bear'],['🐝','bee']],C:[['🐈','cat'],['🚗','car'],['🍪','cookie'],['🐄','cow']],D:[['🐕','dog'],['🦆','duck'],['🍩','donut'],['🦕','dinosaur']],E:[['🥚','egg'],['🐘','elephant'],['🦅','eagle']],F:[['🐟','fish'],['🐸','frog'],['🚒','fire truck'],['🌸','flower']],G:[['🍇','grapes'],['🦒','giraffe'],['🎸','guitar'],['🎁','gift']],H:[['🐎','horse'],['🎩','hat'],['🏠','house'],['🚁','helicopter']],I:[['🍦','ice cream'],['🏝️','island'],['🧊','ice']],J:[['🧃','juice'],['👖','jeans'],['🧥','jacket']],K:[['🪁','kite'],['🔑','key'],['🦘','kangaroo'],['🐨','koala']],L:[['🦁','lion'],['🍋','lemon'],['🍃','leaf'],['🐞','ladybug']],M:[['🐒','monkey'],['🌙','moon'],['🥛','milk'],['🐁','mouse']],N:[['👃','nose'],['🪺','nest'],['🥜','nut']],O:[['🍊','orange'],['🦉','owl'],['🐙','octopus']],P:[['🐖','pig'],['🍕','pizza'],['🍐','pear'],['🐧','penguin']],Q:[['👸','queen']],R:[['🐇','rabbit'],['🚀','rocket'],['🌈','rainbow'],['🤖','robot']],S:[['☀️','sun'],['🐍','snake'],['⭐','star'],['🧦','sock'],['🍓','strawberry']],T:[['🐅','tiger'],['🚂','train'],['🐢','turtle'],['🍅','tomato'],['🚜','tractor']],U:[['☂️','umbrella'],['🦄','unicorn']],V:[['🎻','violin'],['🌋','volcano'],['🚐','van']],W:[['🐳','whale'],['🍉','watermelon'],['🪱','worm'],['🐺','wolf']],X:[['🩻','x-ray']],Y:[['🪀','yo-yo'],['🧶','yarn']],Z:[['🦓','zebra'],['0️⃣','zero']]};
+const LETTERS=Object.keys(ABC);
+let tl=0,titems=[],tL='A',tbusy=false,tmode='abc',tni=0,tn=1,tthing=null,tcount=0;try{tl=+(localStorage.getItem('sm-letter')||0)%26;tni=+(localStorage.getItem('sm-num')||0)%10}catch(e){}
+const THINGS=[['🐞','ladybug'],['🍎','apple'],['⭐','star'],['🦆','duck'],['🐟','fish'],['🚗','car'],['🍪','cookie'],['🎈','balloon'],['🌸','flower'],['⚽','ball'],['🍌','banana'],['🍓','strawberry'],['🐸','frog'],['🐣','chick']].map(([g,w])=>({k:w,g,w,type:'e'}));
+function startTrain(m){tmode=m;show('train',m==='num'?'Number train':'Letter train');trainRound()}
+function trainRound(){
+  clearTimeout(auto);
+  if(tmode==='num'){tn=tni+1;tL=String(tn);tthing=shuf(THINGS)[0];tcount=0}
+  else{tL=LETTERS[tl];titems=shuf(ABC[tL]).slice(0,3).map(([g,w])=>({k:w,g,w,type:'e'}))}
+  const tw=$('tw'),col=C[(tmode==='num'?tni+3:tl)%7];$('cargo').innerHTML='';$('trow').classList.remove('pile');
+  tw.querySelector('svg')?.remove();tw.insertAdjacentHTML('beforeend',trainSVG(col,''));
+  tw.querySelector('.tball')?.remove();
+  tw.insertAdjacentHTML('beforeend',`<div class="tball"><svg viewBox="0 0 100 140">${balloon(C[(tl+4)%7]).replace(/^<svg[^>]*>|<\/svg>$/g,'')}</svg><b>${tL}</b></div>`);
+  $('trow').classList.add('hide');$('trow').innerHTML='';$('tpiece').innerHTML='';
+  tw.classList.remove('run');tw.style.left='-90%';void tw.offsetWidth;
+  tw.classList.add('run','moving');tw.style.left='50%';tbusy=true;
+  setTimeout(()=>{if(!$('train').classList.contains('on'))return;tw.classList.remove('moving');tw.querySelector('.tball').classList.add('ready');tbusy=false;say('Pop the balloon!')},2350);
+}
+$('tscene').addEventListener('pointerdown',e=>{
+  const b=e.target.closest('.tball.ready');if(!b)return;unlock();e.preventDefault();
+  const sc=$('tscene').getBoundingClientRect(),r=b.getBoundingClientRect(),x=r.left+r.width/2-sc.left,y=r.top+r.height*.36-sc.top,col=b.querySelector('path').getAttribute('fill');
+  b.remove();popSnd();
+  for(let k=0;k<12;k++){const a=k/12*Math.PI*2,d=60+Math.random()*50,p=document.createElement('div');p.className='tbit';p.style.background=col;p.style.left=(x-8)+'px';p.style.top=(y-8)+'px';p.style.setProperty('--x',Math.cos(a)*d+'px');p.style.setProperty('--y',Math.sin(a)*d+'px');$('tscene').appendChild(p);setTimeout(()=>p.remove(),600)}
+  const t=$('tw').querySelector('.carL');t.textContent=tL;anim(t,'in');chime();say((tmode==='num'?cap(NUMW[tn]):tL)+'!');
+  if(tmode==='num'){setTimeout(showPile,1100);return}
+  setTimeout(()=>{$('trow').innerHTML=titems.map(it=>`<div class="tslot" data-k="${it.k}"><div class="sh">${art(it)}</div></div>`).join('');$('trow').classList.remove('hide');setTimeout(nextTPiece,700)},1100);
+});
+function showPile(){
+  if(!$('train').classList.contains('on'))return;
+  $('trow').classList.add('pile');$('trow').innerHTML=Array.from({length:tn},()=>`<div class="pc" data-k="${tthing.k}">${art(tthing)}</div>`).join('');
+  $('trow').classList.remove('hide');say(`Put ${NUMW[tn]} ${tn===1?tthing.w:plural(tthing.w)} in the train!`);
+}
+function numDone(){
+  const nm=`${cap(NUMW[tn])} ${tn===1?tthing.w:plural(tthing.w)}!`;
+  fanfare();confetti();setTimeout(()=>say(nm),500);
+  tni=(tni+1)%10;try{localStorage.setItem('sm-num',tni)}catch(e){}
+  auto=setTimeout(()=>{$('trow').classList.add('hide');const tw=$('tw');tw.classList.add('moving');tw.style.left='170%';auto=setTimeout(trainRound,2500)},3400);
+}
+function nextTPiece(){
+  if(!$('train').classList.contains('on'))return;
+  const slot=$('trow').querySelector('.tslot:not(.full)');
+  if(!slot){trainDone();return}
+  const it=titems.find(i=>i.k===slot.dataset.k);
+  $('tpiece').innerHTML=`<div class="pc" data-k="${it.k}">${art(it)}</div>`;say(cap(it.w)+'!');
+}
+dragify($('tscene'),null,(dd,cx,cy)=>{
+  if(tmode==='num'){
+    const r=$('tw').getBoundingClientRect();
+    if(!(cx>r.left-30&&cx<r.left+r.width*.55&&cy>r.top-80&&cy<r.bottom+20)){back(dd);return}
+    tcount++;const c=tcount;tone([392+c*45],0,.35,.18);say(cap(NUMW[c])+'!');
+    flyTo(dd,$('cargo'),.35,()=>{$('cargo').insertAdjacentHTML('beforeend',`<span>${tthing.g}</span>`);if(c>=tn)setTimeout(numDone,700)});
+    return;
+  }
+  const slots=[...$('trow').querySelectorAll('.tslot:not(.full)')];
+  const near=s=>{const q=ctr(s);return Math.hypot(q.x-cx,q.y-cy)<q.w*.8};
+  const hit=slots.find(s=>s.dataset.k===dd.p.dataset.k&&near(s));
+  if(!hit){if(slots.some(near))boop();back(dd);return}
+  const it=titems.find(i=>i.k===hit.dataset.k);chime();say(`${tL} is for ${it.w}!`);
+  flyTo(dd,hit,1,()=>{hit.classList.add('full');hit.innerHTML=`<div class="fit">${art(it)}</div>`;$('tpiece').innerHTML='';setTimeout(nextTPiece,1500)});
+});
+function trainDone(){
+  fanfare();confetti();setTimeout(()=>say(`${tL}! ${titems.map(i=>i.w).join(', ')}!`),400);
+  tl=(tl+1)%26;try{localStorage.setItem('sm-letter',tl)}catch(e){}
+  auto=setTimeout(()=>{$('trow').classList.add('hide');const tw=$('tw');tw.classList.add('moving');tw.style.left='170%';auto=setTimeout(trainRound,2500)},3200);
 }
 
 /* animal puzzles — original chunky multi-piece animals */
